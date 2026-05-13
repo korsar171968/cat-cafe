@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Миу-Кафе: Симулятор Котиков 🐱</title>
+    <style>
+        :root {
+            --light-peach: #ffeadb;
+            --light-blue: #dcf0ff;
+            --soft-pink: #ffc6ff;
+            --dark-gray: #5a5a5a;
+        }
+
+        body, html {
+            margin: 0; padding: 0;
+            min-height: 100vh;
+            font-family: 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, var(--light-blue) 0%, var(--light-peach) 100%);
+            color: var(--dark-gray);
+            display: flex;
+            align-items: flex-start;
+            justify-content: center;
+        }
+
+        .screen {
+            display: none;
+            width: 100%;
+            max-width: 900px;
+            flex-direction: column;
+            align-items: center;
+            padding: 40px 20px;
+            box-sizing: border-box;
+            transition: opacity 0.5s ease;
+        }
+
+        .screen.active { display: flex; }
+
+        /* Кавайная карточка с эффектом стекла */
+        .cafe-card {
+            background: rgba(255, 255, 255, 0.5);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-radius: 40px;
+            padding: 40px;
+            border: 3px solid white;
+            width: 100%;
+            box-sizing: border-box;
+            box-shadow: 0 20px 40px rgba(255, 183, 161, 0.15);
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            color: #ff8a65;
+            text-shadow: 2px 2px 0px white;
+            margin-bottom: 10px;
+            margin-top: 0;
+        }
+
+        p { font-size: 1.1rem; line-height: 1.6; }
+
+        /* Панель чаевых внутри карточки (больше не перекрывает!) */
+        .hearts-indicator {
+            display: inline-block;
+            background: white;
+            padding: 10px 25px;
+            border-radius: 30px;
+            font-weight: bold;
+            color: #ff6584;
+            border: 2px solid #ffcdff;
+            margin-bottom: 20px;
+            font-size: 1.1rem;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.02);
+        }
+
+        /* Кнопки */
+        .btn-kawaii {
+            background: #ffccaa;
+            color: var(--dark-gray);
+            border: 2px solid white;
+            padding: 15px 40px;
+            border-radius: 25px;
+            font-weight: bold;
+            font-size: 1.1rem;
+            cursor: pointer;
+            transition: 0.3s;
+            box-shadow: 0 5px 15px rgba(255, 204, 170, 0.4);
+            margin: 5px;
+        }
+
+        .btn-kawaii:hover {
+            transform: translateY(-3px);
+            background: #ffbd9b;
+        }
+
+        /* Выбор котиков и гостей */
+        .choice-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            gap: 20px;
+            margin-top: 30px;
+        }
+
+        .item-card {
+            background: white;
+            border-radius: 30px;
+            padding: 20px;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: 0.3s;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.02);
+        }
+
+        .item-card:hover {
+            transform: translateY(-5px);
+            border-color: #ffccaa;
+        }
+
+        .item-emoji { font-size: 3.5rem; margin-bottom: 10px; }
+        .item-name { font-weight: bold; font-size: 1.2rem; color: #ff8a65; }
+
+        /* Зона готовки латте */
+        .cup-zone {
+            width: 200px; height: 200px;
+            border: 6px solid white;
+            border-radius: 50%;
+            margin: 30px auto;
+            position: relative;
+            background: rgba(255,255,255,0.4);
+            overflow: hidden;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.05);
+        }
+
+        .liquid {
+            position: absolute; bottom: 0; left: 0; width: 100%;
+            height: 0%; background: #fff6f0;
+            transition: height 0.8s ease, background 0.5s ease;
+        }
+
+        .latte-art {
+            position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            font-size: 70px; transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            user-select: none;
+        }
+
+        .bar-controls {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ЭКРАН 1: Приветствие -->
+    <div id="screen-welcome" class="screen active">
+        <div class="cafe-card">
+            <h1>Миу-Кафе 🐾</h1>
+            <p>Добро пожаловать в самое уютное место в городе! Здесь ты будете ухаживать за котиками, принимать милых гостей и готовить для них фирменные молочные напитки.</p>
+            <button class="btn-kawaii" onclick="openCafe()">ОТКРЫТЬ КАФЕ 🚪</button>
+        </div>
+    </div>
+
+    <!-- ЭКРАН 2: Встреча гостя -->
+    <div id="screen-visitor" class="screen">
+        <div class="cafe-card">
+            <div class="hearts-indicator">❤️ Чаевые: <span class="heart-count-span">0</span></div>
+            <h1>Новый посетитель! ✨</h1>
+            <p>Выбери, кого из гостей ты посадишь за лучший столик:</p>
+            <div class="choice-grid" id="visitors-container"></div>
+        </div>
+    </div>
+
+    <!-- ЭКРАН 3: Выбор котика -->
+    <div id="screen-cats" class="screen">
+        <div class="cafe-card">
+            <div class="hearts-indicator">❤️ Чаевые: <span class="heart-count-span">0</span></div>
+            <h1>Выбери котика-напарника 🐈</h1>
+            <p id="cat-screen-desc">Какому котику доверим этого гостя?</p>
+            <div class="choice-grid" id="cats-container"></div>
+        </div>
+    </div>
+
+    <!-- ЭКРАН 4: Готовка Кот-Латте -->
+    <div id="screen-bar" class="screen">
+        <div class="cafe-card">
+            <div class="hearts-indicator">❤️ Чаевые: <span class="heart-count-span">0</span></div>
+            <h1>Интерактивный Бар ☕</h1>
+            <p id="drink-task">Приготовь Кот-Латте для нашего гостя!</p>
+            
+            <div class="cup-zone">
+                <div class="liquid" id="cup-liquid"></div>
+                <div class="latte-art" id="cup-art">🐾</div>
+            </div>
+
+            <div class="bar-controls">
+                <button class="btn-kawaii" id="btn-milk" onclick="pourLiquid('milk')">🥛 Налить молоко</button>
+                <button class="btn-kawaii" id="btn-coffee" style="display:none;" onclick="pourLiquid('coffee')">☕ Добавить кофе</button>
+                <button class="btn-kawaii" id="btn-art" style="display:none;" onclick="pourLiquid('art')">✨ Нарисовать лапку</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ЭКРАН 5: Итоги и Отзыв -->
+    <div id="screen-review" class="screen">
+        <div class="cafe-card">
+            <div class="hearts-indicator">❤️ Чаевые: <span class="heart-count-span">0</span></div>
+            <h1>Отзыв гостя 📝</h1>
+            <div style="font-size:100px; margin:20px 0;" id="review-emoji">🥰</div>
+            <p id="review-text"></p>
+            <h2 id="review-reward" style="color:#ff6584; margin-top:20px;">+50 ❤️</h2>
+            <button class="btn-kawaii" style="margin-top:20px;" onclick="nextVisitor()">Следующий гость 🐾</button>
+        </div>
+    </div>
+
+    <script>
+        let gameData = { score: 0, currentVisitor: null, currentCat: null };
+
+        const visitors = [
+            { id: 1, name: "Сонная Аня", emoji: "😴", request: "Хочет расслабиться и выпить сладкий напиток", perfectCat: "Зефирка" },
+            { id: 2, name: "Блогер Милана", emoji: "📸", request: "Ищет хайп, красивые фотки и активного кота", perfectCat: "Рыжик" }
+        ];
+
+        const cats = [
+            { id: 1, name: "Зефирка", emoji: "🐈", type: "Белая и пушистая. Снимает стресс." },
+            { id: 2, name: "Рыжик", emoji: "🐈‍⬛", type: "Рыжий и шустрый. Обожает играть." }
+        ];
+
+        function changeScreen(fromId, toId) {
+            document.getElementById(fromId).classList.remove('active');
+            document.getElementById(toId).classList.add('active');
+        }
+
+        function updateHeartsUI() {
+            document.querySelectorAll('.heart-count-span').forEach(el => {
+                el.innerText = gameData.score;
+            });
+        }
+
+        function openCafe() {
+            updateHeartsUI();
+            renderVisitors();
+            changeScreen('screen-welcome', 'screen-visitor');
+        }
+
+        function renderVisitors() {
+            const container = document.getElementById('visitors-container');
+            container.innerHTML = '';
+            visitors.forEach(v => {
+                const card = document.createElement('div');
+                card.className = 'item-card';
+                card.innerHTML = `
+                    <div class="item-emoji">${v.emoji}</div>
+                    <div class="item-name">${v.name}</div>
+                    <p style="font-size:0.9rem; margin-top:5px; color:#777;">${v.request}</p>
+                `;
+                card.onclick = () => selectVisitor(v);
+                container.appendChild(card);
+            });
+        }
+
+        function selectVisitor(v) {
+            gameData.currentVisitor = v;
+            document.getElementById('cat-screen-desc').innerText = `${v.name} ждет за столиком. Какого котика к ней отправим?`;
+            renderCats();
+            changeScreen('screen-visitor', 'screen-cats');
+        }
+
+        function renderCats() {
+            const container = document.getElementById('cats-container');
+            container.innerHTML = '';
+            cats.forEach(c => {
+                const card = document.createElement('div');
+                card.className = 'item-card';
+                card.innerHTML = `
+                    <div class="item-emoji">${c.emoji}</div>
+                    <div class="item-name">${c.name}</div>
+                    <p style="font-size:0.9rem; margin-top:5px; color:#777;">${c.type}</p>
+                `;
+                card.onclick = () => selectCat(c);
+                container.appendChild(card);
+            });
+        }
+
+        function selectCat(c) {
+            gameData.currentCat = c;
+            
+            // Сброс бара перед новой готовкой
+            document.getElementById('cup-liquid').style.height = '0%';
+            document.getElementById('cup-art').style.transform = 'translate(-50%, -50%) scale(0)';
+            document.getElementById('btn-milk').style.display = 'block';
+            document.getElementById('btn-coffee').style.display = 'none';
+            document.getElementById('btn-art').style.display = 'none';
+            
+            document.getElementById('drink-task').innerText = `Приготовь лучший Кот-Латте вместе с котиком по имени ${c.name}!`;
+            changeScreen('screen-cats', 'screen-bar');
+        }
+
+        function pourLiquid(step) {
+            const liquid = document.getElementById('cup-liquid');
+            if (step === 'milk') {
+                liquid.style.background = '#fff6f0';
+                liquid.style.height = '40%';
+                document.getElementById('btn-milk').style.display = 'none';
+                document.getElementById('btn-coffee').style.display = 'block';
+            } 
+            else if (step === 'coffee') {
+                liquid.style.background = '#b18968';
+                liquid.style.height = '85%';
+                document.getElementById('btn-coffee').style.display = 'none';
+                document.getElementById('btn-art').style.display = 'block';
+            } 
+            else if (step === 'art') {
+                document.getElementById('cup-art').style.transform = 'translate(-50%, -50%) scale(1)';
+                document.getElementById('btn-art').style.display = 'none';
+                
+                setTimeout(showReview, 1200);
+            }
+        }
+
+        function showReview() {
+            const v = gameData.currentVisitor;
+            const c = gameData.currentCat;
+            const textNode = document.getElementById('review-text');
+            const emojiNode = document.getElementById('review-emoji');
+            const rewardNode = document.getElementById('review-reward');
+
+            let isPerfect = v.perfectCat === c.name;
+            let reward = isPerfect ? 100 : 40;
+            gameData.score += reward;
+            updateHeartsUI();
+
+            if (isPerfect) {
+                emojiNode.innerText = "🥰✨";
+                verdict = `«Это лучший день в моей жизни! Котик ${c.name} идеально подошёл под моё настроение, а рисунок лапки на латте просто космический!» — ${v.name}`;
+            } else {
+                emojiNode.innerText = "🙂🐾";
+                verdict = `«Всё было вкусно, и котик милый. Но мне показалось, что котик ${c.name} немного отвлекался от меня». — ${v.name}`;
+            }
+
+            textNode.innerHTML = verdict;
+            rewardNode.innerText = `+${reward} ❤️`;
+            changeScreen('screen-bar', 'screen-review');
+        }
+
+        function nextVisitor() {
+            changeScreen('screen-review', 'screen-visitor');
+            renderVisitors();
+        }
+    </script>
+</body>
+</html>
